@@ -56,11 +56,10 @@ function toggleMobileMenu() {
           </NuxtLink>
         </nav>
 
-        <div style="display:flex; align-items:center; gap:8px;">
+        <div class="header-actions">
           <button
             type="button"
             class="btn ghost header-search-btn"
-            style="padding: 6px 11px; font-size: 0.8rem; border-radius: 999px;"
             title="Recherche globale rapide (Ctrl+K)"
             @click="isCommandPaletteOpen = true"
           >
@@ -122,11 +121,11 @@ function toggleMobileMenu() {
               </NuxtLink>
             </nav>
             <div class="mobile-drawer-footer">
-              <NuxtLink to="/legal" style="color:var(--muted); font-size:0.85rem; display:inline-flex; align-items:center; gap:5px;" @click="isMobileMenuOpen = false">
+              <NuxtLink to="/legal" class="mobile-drawer-link" @click="isMobileMenuOpen = false">
                 <Papicon name="Info" :size="15" />
                 <span>Mentions légales</span>
               </NuxtLink>
-              <a href="https://enzo-f.aeroliths.fr" target="_blank" rel="noopener noreferrer" style="color:var(--muted); font-size:0.85rem; display:inline-flex; align-items:center; gap:5px;">
+              <a href="https://enzo-f.aeroliths.fr" target="_blank" rel="noopener noreferrer" class="mobile-drawer-link">
                 <span>Portfolio</span>
                 <Papicon name="ExternalLink" :size="14" />
               </a>
@@ -144,8 +143,8 @@ function toggleMobileMenu() {
 
     <footer class="site-footer">
       <div class="container footer-container" :class="{ 'container-fluid': route.path.startsWith('/admin') }">
-        <p style="margin:0; display:inline-flex; align-items:center; gap:8px;">
-          <Papicon name="Sparkles" :size="16" color="#7aa7ff" />
+        <p class="footer-brand">
+          <img src="/logo.svg" alt="" width="16" height="16" class="brand-logo" />
           <span>MTG Stats · Suivi mensuel des prix des scellés Magic: The Gathering (marché européen)</span>
         </p>
         <div class="footer-links">

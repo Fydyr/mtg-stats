@@ -49,9 +49,22 @@ export const useSetIcons = () => {
     default: () => ({})
   })
 
-  function getIcon(setName: string): SetIconInfo | null {
-    if (!setName || !icons.value) return null
+  const sortedEntries = computed(() => {
     const map = icons.value
+    if (!map) return [] as [string, SetIconInfo][]
+    return Object.entries(map)
+      .filter(([k]) => k.length >= 5 && !GENERIC_PREFIXES.has(k))
+      .sort((a, b) => b[0].length - a[0].length)
+  })
+
+  const lookupCache = new Map<string, SetIconInfo | null>()
+  watch(icons, () => {
+    lookupCache.clear()
+  })
+
+  function resolveIcon(setName: string): SetIconInfo | null {
+    const map = icons.value
+    if (!setName || !map) return null
 
     const rawKey = normalizeKey(setName)
     if (map[rawKey]) return map[rawKey]
@@ -77,18 +90,21 @@ export const useSetIcons = () => {
       }
     }
 
-    // Recherche par inclusion en triant les clés de la plus longue à la plus courte
     const target = cleanKey || rawKey
-    const sortedEntries = Object.entries(map)
-      .filter(([k]) => k.length >= 5 && !GENERIC_PREFIXES.has(k))
-      .sort((a, b) => b[0].length - a[0].length)
-
-    for (const [k, v] of sortedEntries) {
+    for (const [k, v] of sortedEntries.value) {
       if (target.includes(k) || k.includes(target)) {
         return v
       }
     }
     return null
+  }
+
+  function getIcon(setName: string): SetIconInfo | null {
+    if (!setName || !icons.value) return null
+    if (lookupCache.has(setName)) return lookupCache.get(setName) ?? null
+    const res = resolveIcon(setName)
+    lookupCache.set(setName, res)
+    return res
   }
 
   return { icons, getIcon }

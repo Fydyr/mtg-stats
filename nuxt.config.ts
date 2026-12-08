@@ -16,7 +16,7 @@ export default defineNuxtConfig({
           content:
             'Suivi mensuel des prix des boosters scellés Magic: The Gathering sur le marché européen : variations, historique et tendances.'
         },
-        { name: 'theme-color', content: '#5b8def' },
+        { name: 'theme-color', content: '#0b0d11' },
         { property: 'og:site_name', content: 'MTG Stats' },
         { property: 'og:type', content: 'website' },
         { name: 'twitter:card', content: 'summary' }
@@ -29,7 +29,7 @@ export default defineNuxtConfig({
         { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
         {
           rel: 'stylesheet',
-          href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap'
+          href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap'
         }
       ]
     }

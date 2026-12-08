@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Chart, LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Filler } from 'chart.js'
 import { Line } from 'vue-chartjs'
+import { formatReleaseMonth, isBundleProduct } from '~/utils/format'
 
 Chart.register(LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Filler)
 
@@ -28,6 +29,7 @@ const { data, error } = await useFetch<{
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Produit introuvable', fatal: true })
 
 const setCode = computed(() => getIcon(data.value?.name ?? '')?.code || null)
+const heroIcon = computed(() => getIcon(data.value?.name ?? ''))
 const isSecretLair = computed(() =>
   /\bsecret\s+lair\b/i.test(data.value?.name ?? '') ||
   ['sld', 'slc', 'slu'].includes((setCode.value || '').toLowerCase())
@@ -130,7 +132,7 @@ const chartData = computed(() => ({
   ]
 }))
 
-const options = {
+const options = computed(() => ({
   responsive: true,
   maintainAspectRatio: false,
   interaction: {
@@ -138,12 +140,12 @@ const options = {
     intersect: false
   },
   plugins: {
-    legend: { display: hasEv.value, labels: { color: '#9a9ca3' } },
+    legend: { display: hasEv.value, labels: { color: '#8b93a7' } },
     tooltip: {
-      backgroundColor: '#1a1b1e',
-      titleColor: '#e6e7ea',
-      bodyColor: '#e6e7ea',
-      borderColor: '#2b2d31',
+      backgroundColor: '#12161e',
+      titleColor: '#edf0f7',
+      bodyColor: '#edf0f7',
+      borderColor: '#252b38',
       borderWidth: 1,
       padding: 10,
       callbacks: {
@@ -167,13 +169,13 @@ const options = {
     }
   },
   scales: {
-    x: { ticks: { color: '#9a9ca3' }, grid: { color: 'rgba(255,255,255,.05)' } },
-    y: { ticks: { color: '#9a9ca3', callback: (v: any) => v + ' €' }, grid: { color: 'rgba(255,255,255,.05)' } }
+    x: { ticks: { color: '#8b93a7' }, grid: { color: 'rgba(255,255,255,.05)' } },
+    y: { ticks: { color: '#8b93a7', callback: (v: any) => v + ' €' }, grid: { color: 'rgba(255,255,255,.05)' } }
   }
-}
+}))
 
 const isVintage = computed(() => data.value?.releaseDate ? new Date(data.value.releaseDate).getFullYear() < 2003 : false)
-const isBundle = computed(() => data.value?.type === 'BUNDLE' || /\b(?:bundle|fat\s*pack)\b/i.test(data.value?.name ?? ''))
+const isBundle = computed(() => isBundleProduct({ type: data.value?.type, name: data.value?.name }))
 const canHaveEv = computed(() => data.value?.category !== 'PRECON_DECK' && !isVintage.value)
 
 const first = computed(() => filteredHistory.value[0]?.price)
@@ -388,28 +390,20 @@ async function exportSummaryPng() {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    // 1. Fond sombre + lueur radiale
-    const bgGrad = ctx.createLinearGradient(0, 0, W, H)
-    bgGrad.addColorStop(0, '#0b0d12')
-    bgGrad.addColorStop(1, '#121520')
-    ctx.fillStyle = bgGrad
+    // 1. Fond sobre + carte intérieure nette
+    ctx.fillStyle = '#0b0d11'
     ctx.fillRect(0, 0, W, H)
 
-    const glow = ctx.createRadialGradient(W * 0.2, 80, 20, W * 0.2, 80, 520)
-    glow.addColorStop(0, 'rgba(99, 144, 240, 0.22)')
-    glow.addColorStop(1, 'rgba(99, 144, 240, 0)')
-    ctx.fillStyle = glow
-    ctx.fillRect(0, 0, W, H)
-
-    // Cadre extérieur
-    drawRoundedRect(ctx, 24, 24, W - 48, H - 48, 22)
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)'
-    ctx.lineWidth = 2
+    drawRoundedRect(ctx, 24, 24, W - 48, H - 48, 18)
+    ctx.fillStyle = '#12161e'
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)'
+    ctx.lineWidth = 1.5
     ctx.stroke()
 
     // 2. En-tête MTG Stats + Badge type
-    ctx.fillStyle = '#8ab4ff'
-    ctx.font = '700 18px Inter, sans-serif'
+    ctx.fillStyle = '#7aa7ff'
+    ctx.font = '700 17px Inter, sans-serif'
     ctx.fillText('MTG STATS · MARCHÉ SCELLÉ EUROPÉEN', 60, 74)
 
     const typeLabel =
@@ -419,16 +413,16 @@ async function exportSummaryPng() {
           ? 'BUNDLE'
           : `${data.value.category === 'SINGLE_BOOSTER' ? 'BOOSTER' : 'BOÎTE'} ${data.value.type}`
     const relStr = data.value.releaseDate
-      ? ` · Sorti en ${new Date(data.value.releaseDate).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}`
+      ? ` · Sorti en ${formatReleaseMonth(data.value.releaseDate, 'long')}`
       : ''
 
-    ctx.fillStyle = '#9499ad'
-    ctx.font = '500 16px Inter, sans-serif'
+    ctx.fillStyle = '#8b93a7'
+    ctx.font = '500 15px Inter, sans-serif'
     ctx.fillText(`${typeLabel}${relStr}`, W - 60 - ctx.measureText(`${typeLabel}${relStr}`).width, 74)
 
     // 3. Titre du produit
-    ctx.fillStyle = '#f3f4f8'
-    ctx.font = '800 38px Outfit, Inter, sans-serif'
+    ctx.fillStyle = '#edf0f7'
+    ctx.font = '700 36px "Space Grotesk", Inter, sans-serif'
     const cleanTitle = data.value.name.length > 48 ? data.value.name.slice(0, 45) + '...' : data.value.name
     ctx.fillText(cleanTitle, 60, 128)
 
@@ -437,22 +431,22 @@ async function exportSummaryPng() {
       {
         label: 'PRIX ACTUEL',
         value: last.value != null ? `${last.value} €` : '-',
-        color: '#f3f4f8'
+        color: '#edf0f7'
       },
       {
         label: 'EV ESTIMÉE',
         value: lastEv.value != null ? `${lastEv.value} €` : 'N/A',
-        color: '#8ab4ff'
+        color: '#7aa7ff'
       },
       {
         label: 'RATIO EV / PRIX',
         value: evRatio.value != null ? `${evRatio.value} %` : 'N/A',
-        color: evRatio.value != null && evRatio.value >= 100 ? '#34d399' : '#e6e7ea'
+        color: evRatio.value != null && evRatio.value >= 100 ? '#2ec28b' : '#edf0f7'
       },
       {
         label: 'ÉVOLUTION TOTALE',
         value: total.value != null ? `${total.value > 0 ? '+' : ''}${total.value.toFixed(1).replace('.', ',')} %` : '-',
-        color: total.value != null ? (total.value >= 0 ? '#34d399' : '#f87171') : '#9499ad'
+        color: total.value != null ? (total.value >= 0 ? '#2ec28b' : '#ef5e5e') : '#8b93a7'
       }
     ]
 
@@ -460,19 +454,19 @@ async function exportSummaryPng() {
     statCards.forEach((sc, idx) => {
       const cx = 60 + idx * (cardW + 12)
       const cy = 154
-      drawRoundedRect(ctx, cx, cy, cardW, 96, 14)
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.035)'
+      drawRoundedRect(ctx, cx, cy, cardW, 96, 12)
+      ctx.fillStyle = '#0e1117'
       ctx.fill()
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)'
       ctx.lineWidth = 1
       ctx.stroke()
 
-      ctx.fillStyle = '#9499ad'
-      ctx.font = '600 13px Inter, sans-serif'
+      ctx.fillStyle = '#8b93a7'
+      ctx.font = '600 12px Inter, sans-serif'
       ctx.fillText(sc.label, cx + 18, cy + 32)
 
       ctx.fillStyle = sc.color
-      ctx.font = '800 30px Outfit, Inter, sans-serif'
+      ctx.font = '700 28px "JetBrains Mono", Inter, sans-serif'
       ctx.fillText(sc.value, cx + 18, cy + 74)
     })
 
@@ -482,10 +476,10 @@ async function exportSummaryPng() {
     const chartW = W - 120
     const chartH = 265
 
-    drawRoundedRect(ctx, chartX, chartY, chartW, chartH, 16)
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.02)'
+    drawRoundedRect(ctx, chartX, chartY, chartW, chartH, 12)
+    ctx.fillStyle = '#0e1117'
     ctx.fill()
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)'
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)'
     ctx.stroke()
 
     const pts = filteredHistory.value.filter((h) => h.price > 0)
@@ -583,12 +577,6 @@ const reqUrl = useRequestURL()
 const config = useRuntimeConfig()
 const siteUrl = computed(() => reqUrl.origin || (config.public.siteUrl as string) || 'https://mtg-stats.aeroliths.fr')
 
-const lastPrice = computed(() => {
-  const history = data.value?.history ?? []
-  const p = history.at(-1)?.price ?? null
-  return p != null && p > 0 ? p : null
-})
-
 const prevPrice = computed(() => {
   const history = data.value?.history ?? []
   const p = history.length >= 2 ? history.at(-2)?.price ?? null : null
@@ -596,8 +584,8 @@ const prevPrice = computed(() => {
 })
 
 const monthDiff = computed(() => {
-  if (lastPrice.value == null || prevPrice.value == null || prevPrice.value <= 0) return null
-  const diff = ((lastPrice.value - prevPrice.value) / prevPrice.value) * 100
+  if (last.value == null || last.value <= 0 || prevPrice.value == null || prevPrice.value <= 0) return null
+  const diff = ((last.value - prevPrice.value) / prevPrice.value) * 100
   return diff <= -95 ? null : diff
 })
 
@@ -610,8 +598,8 @@ const seoDescription = computed(() => {
   if (!data.value) return 'Suivi des prix de boosters scellés Magic: The Gathering sur le marché européen.'
   const parts: string[] = []
   if (data.value.type) parts.push(`Boîte ${data.value.type}`)
-  if (lastPrice.value != null) {
-    let p = `Dernier prix : ${lastPrice.value} €`
+  if (last.value != null && last.value > 0) {
+    let p = `Dernier prix : ${last.value} €`
     if (monthDiff.value != null) {
       const sign = monthDiff.value > 0 ? '+' : ''
       p += ` (${sign}${monthDiff.value.toFixed(1)} % sur 1 mois)`
@@ -651,10 +639,10 @@ useSeoMeta({
     <div class="product-hero-info">
       <h1 style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
         <img
-          v-if="getIcon(data?.name ?? '')?.icon"
-          :src="getIcon(data?.name ?? '')!.icon"
-          :alt="getIcon(data?.name ?? '')!.code"
-          :title="getIcon(data?.name ?? '')!.code"
+          v-if="heroIcon?.icon"
+          :src="heroIcon.icon"
+          :alt="heroIcon.code"
+          :title="heroIcon.code"
           class="set-icon-large"
         />
         <span>{{ data?.name }}</span>
@@ -671,7 +659,7 @@ useSeoMeta({
         </span>
         <span v-if="data?.releaseDate" style="display:inline-flex; align-items:center; gap:5px;">
           <Papicon name="Calendar" :size="14" :opacity="0.7" />
-          <span>Sorti en {{ new Date(data.releaseDate).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) }}</span>
+          <span>Sorti en {{ formatReleaseMonth(data.releaseDate, 'long') }}</span>
         </span>
       </p>
       <div style="display:flex; gap:10px; margin-top:16px; flex-wrap:wrap;">
@@ -699,31 +687,31 @@ useSeoMeta({
 
   <section class="stats">
     <div class="card stat">
-      <div class="label"><Papicon name="PiggyBank" :size="13" /> <span>Prix actuel</span></div>
+      <div class="label"><span>Prix actuel</span><Papicon name="PiggyBank" :size="13" /></div>
       <div class="value">{{ last ?? '-' }} €</div>
     </div>
     <div v-if="data?.stock != null" class="card stat">
-      <div class="label"><Papicon name="Archive" :size="13" /> <span>Stock disponible</span></div>
-      <div class="value" :style="{ color: data.stock > 0 ? '#34d399' : 'var(--muted)' }">{{ data.stock }}</div>
+      <div class="label"><span>Stock disponible</span><Papicon name="Archive" :size="13" /></div>
+      <div class="value" :style="{ color: data.stock > 0 ? 'var(--up)' : 'var(--muted)' }">{{ data.stock }}</div>
       <div class="sub">{{ data.stock > 0 ? 'En vente sur Cardmarket' : 'Rupture' }}</div>
     </div>
     <div v-if="lastEv != null" class="card stat">
-      <div class="label"><Papicon name="Sparkles" :size="13" /> <span>EV estimée</span></div>
-      <div class="value" style="color: #8ab4ff;">{{ lastEv }} €</div>
+      <div class="label"><span>EV estimée</span><Papicon name="Coefficient" :size="13" /></div>
+      <div class="value ev-val">{{ lastEv }} €</div>
     </div>
     <div v-if="evRatio != null" class="card stat">
-      <div class="label"><Papicon name="Coefficient" :size="13" /> <span>Ratio EV / Prix</span></div>
+      <div class="label"><span>Ratio EV / Prix</span><Papicon name="Coefficient" :size="13" /></div>
       <div class="value" :class="evRatio >= 100 ? 'up' : 'muted'">{{ evRatio }} %</div>
       <div class="sub" style="display:flex; align-items:center; gap:4px;">
         <template v-if="evRatio >= 100">
-          <Papicon name="Sparkles" :size="13" color="#34d399" />
+          <Papicon name="Check" :size="13" color="var(--up)" />
           <span class="up">Rentable à l'ouverture</span>
         </template>
         <span v-else>Sous l'EV</span>
       </div>
     </div>
     <div class="card stat">
-      <div class="label"><Papicon name="Pie" :size="13" /> <span>Évolution ({{ timeRange === 'all' ? 'totale' : timeRanges.find(r => r.value === timeRange)?.label }})</span></div>
+      <div class="label"><span>Évolution ({{ timeRange === 'all' ? 'totale' : timeRanges.find(r => r.value === timeRange)?.label }})</span><Papicon name="Pie" :size="13" /></div>
       <div class="value" :class="total == null ? 'muted' : total >= 0 ? 'up' : 'down'">
         {{ total == null ? '-' : (total > 0 ? '+' : '') + total.toFixed(1).replace('.', ',') + ' %' }}
       </div>
@@ -795,7 +783,7 @@ useSeoMeta({
         :disabled="loadingPackSim"
         @click="simulateFullBoosterPack"
       >
-        <Papicon name="Sparkles" :size="14" />
+        <Papicon name="Play" :size="14" />
         <span>
           {{
             loadingPackSim
@@ -823,7 +811,7 @@ useSeoMeta({
             class="breakeven-bar-fill"
             :style="{
               width: `${Math.min(100, Math.max(8, evRatio || 0))}%`,
-              background: (evRatio || 0) >= 100 ? 'linear-gradient(90deg, #34d399, #10b981)' : 'linear-gradient(90deg, #6390f0, #8ab4ff)'
+              background: (evRatio || 0) >= 100 ? 'var(--up)' : 'var(--accent)'
             }"
           />
         </div>
@@ -897,8 +885,8 @@ useSeoMeta({
                 Valeur des 15 cartes tirées :
               </span>
               <span
-                :class="effectiveBoosterCost != null && simulatedPack.stats && simulatedPack.stats.totalValueEur >= effectiveBoosterCost ? 'up' : 'down'"
-                style="font-family: 'Outfit', sans-serif; font-size: 1.25rem; font-weight: 800;"
+                :class="[effectiveBoosterCost != null && simulatedPack.stats && simulatedPack.stats.totalValueEur >= effectiveBoosterCost ? 'up' : 'down', 'mono-num']"
+                style="font-size: 1.2rem; font-weight: 700;"
               >
                 {{ simulatedPack.stats?.totalValueEur.toFixed(2).replace('.', ',') }} €
               </span>
@@ -1116,10 +1104,10 @@ useSeoMeta({
             <span v-if="rel.category === 'PRECON_DECK'" class="badge" :class="`badge-${(rel.deckType || 'other').toLowerCase()}`" style="font-size: 0.62rem; padding: 1px 6px;">
               Deck {{ rel.deckType || '' }}
             </span>
-            <span v-else-if="rel.type === 'BUNDLE' || /\b(?:bundle|fat\s*pack)\b/i.test(rel.name)" class="badge badge-bundle" style="font-size: 0.62rem; padding: 1px 6px;">
+            <span v-else-if="isBundleProduct({ type: rel.type, name: rel.name })" class="badge badge-sm badge-bundle">
               Bundle
             </span>
-            <span v-else class="badge" :class="`badge-${rel.type.toLowerCase()}`" style="font-size: 0.62rem; padding: 1px 6px;">
+            <span v-else class="badge badge-sm" :class="`badge-${rel.type.toLowerCase()}`">
               {{ rel.category === 'SINGLE_BOOSTER' ? `Booster ${rel.type}` : `Boîte ${rel.type}` }}
             </span>
           </div>
@@ -1305,9 +1293,9 @@ useSeoMeta({
 }
 
 .breakeven-main-val {
-  font-family: 'Outfit', sans-serif;
-  font-size: 1.55rem;
-  font-weight: 800;
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
@@ -1372,8 +1360,7 @@ useSeoMeta({
 }
 
 .sim-pack-card.is-foil-card {
-  border-color: rgba(168, 85, 247, 0.55);
-  box-shadow: 0 0 14px rgba(168, 85, 247, 0.16);
+  border-color: rgba(192, 132, 252, 0.5);
 }
 
 .sim-pack-slot-tag {
@@ -1403,41 +1390,6 @@ useSeoMeta({
 
 .chase-card-img-wrap {
   position: relative;
-}
-
-.chase-card-item.is-simulated {
-  border-color: #34d399;
-  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.4), 0 8px 20px rgba(0, 0, 0, 0.45);
-}
-
-.sim-card-toggle {
-  position: absolute;
-  top: 7px;
-  right: 7px;
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(11, 13, 18, 0.78);
-  backdrop-filter: blur(6px);
-  color: var(--text);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.16s ease;
-}
-
-.sim-card-toggle:hover {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
-}
-
-.sim-card-toggle.active {
-  background: #34d399;
-  border-color: #34d399;
-  color: #06281e;
 }
 
 /* Related Products Grid */
@@ -1507,9 +1459,9 @@ useSeoMeta({
 }
 
 .related-product-price {
-  font-family: 'Outfit', sans-serif;
-  font-size: 1rem;
-  font-weight: 800;
+  font-family: var(--font-mono);
+  font-size: 0.98rem;
+  font-weight: 700;
   color: var(--text);
 }
 </style>

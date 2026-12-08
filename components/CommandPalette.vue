@@ -161,7 +161,7 @@ onBeforeUnmount(() => {
                   class="cmd-quick-item"
                   @click="goToLink(link.to)"
                 >
-                  <span class="icon-box" style="width: 30px; height: 30px; border-radius: 8px;">
+                  <span class="icon-box icon-box-sm">
                     <Papicon :name="link.icon" :size="15" />
                   </span>
                   <div style="min-width: 0; text-align: left;">
@@ -209,13 +209,13 @@ onBeforeUnmount(() => {
                   <div class="cmd-result-main">
                     <div class="cmd-result-name">{{ item.name }}</div>
                     <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px;">
-                      <span v-if="item.category === 'PRECON_DECK'" class="badge" :class="`badge-${(item.deckType || 'other').toLowerCase()}`" style="font-size: 0.62rem; padding: 1px 6px;">
+                      <span v-if="item.category === 'PRECON_DECK'" class="badge badge-sm" :class="`badge-${(item.deckType || 'other').toLowerCase()}`">
                         Deck {{ item.deckType || '' }}
                       </span>
-                      <span v-else class="badge" :class="`badge-${item.type.toLowerCase()}`" style="font-size: 0.62rem; padding: 1px 6px;">
+                      <span v-else class="badge badge-sm" :class="`badge-${item.type.toLowerCase()}`">
                         {{ item.category === 'SINGLE_BOOSTER' ? `Booster ${item.type}` : `Boîte ${item.type}` }}
                       </span>
-                      <span v-if="item.evRatio != null && item.evRatio >= 100" class="badge" style="font-size: 0.62rem; padding: 1px 6px; background: rgba(52, 211, 153, 0.15); color: #34d399;">
+                      <span v-if="item.evRatio != null && item.evRatio >= 100" class="badge badge-sm badge-ev-up">
                         EV {{ item.evRatio }} %
                       </span>
                     </div>
@@ -266,7 +266,7 @@ onBeforeUnmount(() => {
   max-width: 640px;
   padding: 0;
   overflow: hidden;
-  border-color: rgba(99, 144, 240, 0.35);
+  border-color: var(--border-strong);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
 }
 
@@ -276,7 +276,7 @@ onBeforeUnmount(() => {
   gap: 10px;
   padding: 14px 16px;
   border-bottom: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--surface-inset);
 }
 
 .cmd-search-icon {
@@ -361,8 +361,8 @@ onBeforeUnmount(() => {
 }
 
 .cmd-quick-item:hover {
-  border-color: rgba(99, 144, 240, 0.45);
-  background: rgba(99, 144, 240, 0.08);
+  border-color: var(--border-strong);
+  background: var(--accent-soft);
 }
 
 .cmd-quick-label {
@@ -395,7 +395,7 @@ onBeforeUnmount(() => {
 }
 
 .cmd-result-row.active {
-  background: rgba(99, 144, 240, 0.14);
+  background: var(--accent-soft);
 }
 
 .cmd-result-thumb {
@@ -438,10 +438,11 @@ onBeforeUnmount(() => {
 }
 
 .cmd-result-price {
-  font-family: 'Outfit', sans-serif;
-  font-weight: 800;
-  font-size: 0.98rem;
-  color: #34d399;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.94rem;
+  color: var(--up);
+  font-variant-numeric: tabular-nums;
 }
 
 .cmd-compare-btn {

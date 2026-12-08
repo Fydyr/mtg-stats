@@ -2,6 +2,8 @@
 import { computed, useAttrs } from 'vue'
 import * as PapiconsIcons from '../utils/papicons-icons.js'
 
+defineOptions({ inheritAttrs: false })
+
 const iconMap = new Map<string, (props: Record<string, any>) => any>()
 for (const [key, val] of Object.entries(PapiconsIcons)) {
   if (typeof val === 'function') {
@@ -26,21 +28,24 @@ const props = withDefaults(
 
 const attrs = useAttrs()
 
-const vnode = computed(() => {
-  const fn =
+const IconComponent = computed(() => {
+  return (
     iconMap.get(props.name) ||
     iconMap.get(props.name?.toLowerCase?.() || '') ||
-    (PapiconsIcons as any).Placeholder
-  if (!fn) return null
-  return fn({
-    size: Number(props.size) || props.size,
-    color: props.color,
-    opacity: Number(props.opacity),
-    ...attrs
-  })
+    (PapiconsIcons as any).Placeholder ||
+    null
+  )
 })
+
+const iconProps = computed(() => ({
+  ...attrs,
+  size: Number(props.size) || props.size,
+  color: props.color,
+  opacity: Number(props.opacity),
+  class: ['papicon', attrs.class]
+}))
 </script>
 
 <template>
-  <component :is="() => vnode" class="papicon" />
+  <component :is="IconComponent" v-if="IconComponent" v-bind="iconProps" />
 </template>

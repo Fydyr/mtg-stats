@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { isBundleProduct } from '~/utils/format'
+
 type Row = {
   id: number
   name: string
@@ -152,10 +154,6 @@ const TYPES = [
   { v: 'BUNDLE', l: 'Bundle' },
   { v: 'OTHER', l: 'Autres' }
 ]
-
-function isBundleItem(r: { type?: string; name?: string }) {
-  return r.type === 'BUNDLE' || /\b(?:bundle|fat\s*pack)\b/i.test(r.name || '')
-}
 
 const categoryFilter = ref('ALL')
 const CATEGORIES = [
@@ -447,9 +445,9 @@ const filteredRows = computed(() => {
     if (typeFilter.value === 'ALL') {
       matchType = true
     } else if (typeFilter.value === 'BUNDLE') {
-      matchType = isBundleItem(r)
+      matchType = isBundleProduct(r)
     } else {
-      matchType = !isBundleItem(r) && r.type === typeFilter.value
+      matchType = !isBundleProduct(r) && r.type === typeFilter.value
     }
     const matchName = !q || r.name.toLowerCase().includes(q)
     const matchAnomaly = !onlyAnomalies.value || isAnomaly(r)
@@ -494,11 +492,11 @@ useSeoMeta({
     </section>
 
     <!-- Importation / Synchronisation directe Cardmarket -->
-    <div class="card" style="margin:20px 0; border-color: rgba(91, 141, 239, 0.4);">
+    <div class="card" style="margin:20px 0; border-color: rgba(59, 118, 246, 0.35);">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
         <h3 style="display:flex; align-items:center; gap:8px;">
-          <Papicon name="Sparkles" :size="18" color="var(--accent-hover)" />
-          <span>Synchronisation directe Cardmarket (Catalogue & Prix)</span>
+          <Papicon name="ArrowDownBox" :size="18" color="var(--accent-hover)" />
+          <span>Synchronisation directe Cardmarket (Catalogue &amp; Prix)</span>
         </h3>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <a
@@ -551,7 +549,7 @@ useSeoMeta({
             :disabled="cmSyncingDirect"
             @click="syncCardmarketDirectly"
           >
-            <Papicon name="Sparkles" :size="15" />
+            <Papicon name="ArrowDownBox" :size="15" />
             <span>{{ cmSyncingDirect ? 'Synchronisation en cours...' : 'Synchroniser Cardmarket (1 clic)' }}</span>
           </button>
         </div>
@@ -769,7 +767,7 @@ useSeoMeta({
                 Deck
               </span>
               <span
-                v-else-if="isBundleItem(r)"
+                v-else-if="isBundleProduct(r)"
                 class="badge badge-bundle"
                 style="font-size: 0.62rem; padding: 1px 5px; margin-right: 6px; vertical-align: middle;"
               >

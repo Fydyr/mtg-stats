@@ -1,4 +1,14 @@
 <script setup lang="ts">
+import {
+  computeValidEvRatio,
+  formatEur,
+  formatMonthLabel,
+  formatPct,
+  formatReleaseMonth,
+  isBundleProduct,
+  varClass
+} from '~/utils/format'
+
 type Item = {
   id: number
   name: string
@@ -58,10 +68,6 @@ const TYPES = [
   { v: 'OTHER', l: 'Autres' }
 ]
 
-function isBundleItem(item: { type?: string; name?: string }): boolean {
-  return item.type === 'BUNDLE' || /\b(?:bundle|fat\s*pack)\b/i.test(item.name || '')
-}
-
 const DECK_TYPES = [
   { v: 'ALL', l: 'Tous les decks' },
   { v: 'COMMANDER', l: 'Commander' },
@@ -70,43 +76,9 @@ const DECK_TYPES = [
   { v: 'OTHER', l: 'Autres' }
 ]
 
-// Calcul automatique de la date de début du Standard selon le calendrier officiel WotC :
-// - Jusqu'à janvier 2027 : depuis Wilds of Eldraine (septembre 2023)
-// - À partir de février 2027 (rotation par année civile) : les 2 années civiles précédentes + l'année en cours
-function getDynamicStandardMinDate(now = new Date()): Date {
-  const y = now.getFullYear()
-  const m = now.getMonth()
-  if (y < 2027 || (y === 2027 && m === 0)) {
-    return new Date('2023-09-01')
-  }
-  return new Date(`${y - 2}-01-01`)
-}
-
-// Liste blanche stricte des 19 extensions sur table officiellement légales en Standard :
-// 1. Réalité fracturée (Reality Fracture)
-// 2. Magic: The Gathering | Le Hobbit (The Hobbit)
-// 3. Magic: The Gathering | Marvel Super Heroes (Marvel Super Heroes)
-// 4. Les secrets de Strixhaven (Secrets of Strixhaven)
-// 5. Magic: The Gathering | Teenage Mutant Ninja Turtles (Teenage Mutant Ninja Turtles)
-// 6. Lorwyn éclipsé (Lorwyn Eclipsed)
-// 7. Magic: The Gathering | Avatar, le dernier maître de l'air (Avatar: The Last Airbender)
-// 8. Magic: The Gathering | Marvel's Spider-Man (Marvel's Spider-Man)
-// 9. Aux portes des Éternités (Edge of Eternities)
-// 10. Magic: The Gathering—FINAL FANTASY (Final Fantasy)
-// 11. Tarkir : la tempête des dragons (Tarkir: Dragonstorm)
-// 12. Aetherdrift
-// 13. Fondations de Magic: The Gathering (Foundations)
-// 14. Mornebrune : la Maison de l'horreur (Duskmourn: House of Horror)
-// 15. Bloomburrow
-// 16. Les hors-la-loi de Croisetonnerre (Outlaws of Thunder Junction)
-// 17. Meurtres au manoir Karlov (Murders at Karlov Manor)
-// 18. Les cavernes oubliées d'Ixalan (The Lost Caverns of Ixalan)
-// 19. Les Friches d'Eldraine (Wilds of Eldraine)
-const STANDARD_LEGAL_SETS_REGEX = /\b(?:reality\s+fracture|r[eé]alit[eé]\s+fractur[eé]e|the\s+hobbit|le\s+hobbit|marvel\s+super\s+heroes|secrets\s+of\s+strixhaven|secrets\s+de\s+strixhaven|teenage\s+mutant\s+ninja\s+turtles|ninja\s+turtles|tmnt|lorwyn\s+eclipsed|lorwyn\s+[eé]clips[eé]|avatar:\s*the\s+last\s+airbender|last\s+airbender|dernier\s+ma[iî]tre\s+de\s+l'air|avatar|spider-?man|edge\s+of\s+eternities|portes\s+des\s+[eé]ternit[eé]s|final\s+fantasy|tarkir:\s*dragonstorm|dragonstorm|temp[eê]te\s+des\s+dragons|aetherdrift|foundations|fondations|duskmourn|mornebrune|house\s+of\s+horror|bloomburrow|outlaws\s+of\s+thunder\s+junction|thunder\s+junction|croisetonnerre|murders\s+at\s+karlov\s+manor|karlov\s+manor|manoir\s+karlov|lost\s+caverns\s+of\s+ixalan|cavernes\s+oubli[eé]es\s+d'ixalan|wilds\s+of\s+eldraine|friches\s+d'eldraine)\b/i
-
 const ERAS = [
   { v: 'ALL', l: 'Toutes les ères', title: 'Toutes les extensions' },
-  { v: 'STANDARD', l: 'Standard', title: 'Format Standard (depuis Wilds of Eldraine)' },
+  { v: 'STANDARD', l: 'Standard', title: 'Extensions légales en Standard (détection automatique)' },
   { v: 'PIONEER', l: 'Pioneer', title: 'Format Pioneer (depuis 2012)' },
   { v: 'MODERN', l: 'Modern', title: 'Format Modern (depuis 2003)' },
   { v: 'MASTERS', l: 'Masters & Horizons', title: 'Séries Masters, Horizons et Remastered' }
@@ -134,21 +106,11 @@ function matchesEra(item: Item, eraVal: string): boolean {
     isMasters ||
     /\b(?:cluedo|clue\s+edition|commander|jumpstart|secret\s+lair|unfinity|unsanctioned|unstable|unhinged|unglued|fallout|warhammer|doctor\s+who|assassin|lord\s+of\s+the\s+rings|tales\s+of\s+middle|jurassic|transformers|aftermath|planechase|archenemy|game\s+night|explorers\s+of\s+ixalan|anthology|from\s+the\s+vault|spellbook|theme\s+deck|collector'?s\s+edition|world\s+championship)\b/i.test(item.name)
 
-  // Détermination 100% dynamique de la légalité Standard :
-  // L'API /api/products résout automatiquement `standardLegalUntil` via Scryfall (/sets), What's in Standard
-  // et le calendrier officiel de rotation WotC (sans mise à jour manuelle requise).
-  const now = new Date()
-  const minStdDate = getDynamicStandardMinDate(now)
-  const isFoundations = /\b(?:foundations|fondations)\b/i.test(item.name) && now <= new Date('2029-12-31')
-  const isCurrentlyStandard = !isSupplementalNonStandard && Boolean(
-    item.standardLegalUntil
-      ? now <= new Date(item.standardLegalUntil)
-      : (item.releaseDate &&
-          (new Date(item.releaseDate) >= minStdDate || isFoundations) &&
-          STANDARD_LEGAL_SETS_REGEX.test(item.name))
-  )
-
-  if (eraVal === 'STANDARD') return isCurrentlyStandard
+  // L'API /api/products résout dynamiquement `standardLegalUntil` via Scryfall / What's in Standard
+  if (eraVal === 'STANDARD') {
+    if (isSupplementalNonStandard || !item.standardLegalUntil) return false
+    return new Date() <= new Date(item.standardLegalUntil)
+  }
 
   if (!item.releaseDate) return true
   const y = new Date(item.releaseDate).getFullYear()
@@ -168,20 +130,35 @@ function matchesPriceRange(price: number | null, rangeVal: string): boolean {
   return true
 }
 
+function buildSparkline(points?: number[], w = 68, h = 24): { line: string; area: string; color: string } | null {
+  if (!points || points.length < 2) return null
+  const min = Math.min(...points)
+  const max = Math.max(...points)
+  const range = max - min
+  const padY = 3
+  const innerH = h - padY * 2
+
+  const coords = points.map((v, i) => {
+    const x = Math.round((i / (points.length - 1)) * w * 10) / 10
+    const y = range === 0 ? h / 2 : Math.round((padY + innerH - ((v - min) / range) * innerH) * 10) / 10
+    return { x, y }
+  })
+
+  const line = coords.map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt.x},${pt.y}`).join(' ')
+  const area = `${line} L${w},${h} L0,${h} Z`
+  const first = points[0]
+  const last = points[points.length - 1]
+  const color = last > first ? '#2ec28b' : last < first ? '#ef5e5e' : '#7aa7ff'
+
+  return { line, area, color }
+}
+
 const items = computed(() => {
   return (data.value?.items ?? []).map((i) => {
-    const isVintage = i.releaseDate ? new Date(i.releaseDate).getFullYear() < 2003 : false
-    const rawEvRatio = (i.ev != null && i.price != null && i.price > 0 && !isVintage)
-      ? Math.round((i.ev / i.price) * 100)
-      : null
-    // L'ouverture d'un scellé est réaliste entre 15% et 220% (au-delà, anomalie de données)
-    const isValidEv = rawEvRatio != null && rawEvRatio >= 15 && rawEvRatio <= 220
-    const evRatio = isValidEv ? rawEvRatio : null
-    const ev = isValidEv ? i.ev : null
-
-    // Si le prix est <= 0 ou la variation <= -95% (bug d'import à 0€), on assainit les valeurs
-    const price = (i.price != null && i.price > 0) ? i.price : null
-    const var1m = (i.var1m != null && i.var1m > -95 && price != null) ? i.var1m : null
+    const price = i.price != null && i.price > 0 ? i.price : null
+    const evRatio = computeValidEvRatio(i.ev, price, i.releaseDate)
+    const ev = evRatio != null ? i.ev : null
+    const var1m = i.var1m != null && i.var1m > -95 && price != null ? i.var1m : null
 
     return {
       ...i,
@@ -189,7 +166,8 @@ const items = computed(() => {
       ev,
       var1m,
       category: (i.category || 'BOOSTER_BOX') as 'BOOSTER_BOX' | 'SINGLE_BOOSTER' | 'PRECON_DECK',
-      evRatio
+      evRatio,
+      sparklineData: buildSparkline(i.sparkline)
     }
   })
 })
@@ -210,9 +188,9 @@ const rows = computed(() => {
       if (deckType.value !== 'ALL' && (i.deckType || 'OTHER') !== deckType.value) return false
     } else {
       if (type.value === 'BUNDLE') {
-        if (!isBundleItem(i)) return false
+        if (!isBundleProduct(i)) return false
       } else if (type.value !== 'ALL') {
-        if (isBundleItem(i)) return false
+        if (isBundleProduct(i)) return false
         if (i.type !== type.value) return false
       }
       if (onlyProfitable.value && (i.evRatio == null || i.evRatio < 100)) return false
@@ -241,29 +219,6 @@ const rows = computed(() => {
 function sortBy(k: keyof Item) {
   if (sortKey.value === k) sortDir.value = (sortDir.value * -1) as 1 | -1
   else { sortKey.value = k; sortDir.value = -1 }
-}
-
-function buildSparkline(points?: number[], w = 68, h = 24): { line: string; area: string; color: string } | null {
-  if (!points || points.length < 2) return null
-  const min = Math.min(...points)
-  const max = Math.max(...points)
-  const range = max - min
-  const padY = 3
-  const innerH = h - padY * 2
-
-  const coords = points.map((v, i) => {
-    const x = Math.round((i / (points.length - 1)) * w * 10) / 10
-    const y = range === 0 ? h / 2 : Math.round((padY + innerH - ((v - min) / range) * innerH) * 10) / 10
-    return { x, y }
-  })
-
-  const line = coords.map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt.x},${pt.y}`).join(' ')
-  const area = `${line} L${w},${h} L0,${h} Z`
-  const first = points[0]
-  const last = points[points.length - 1]
-  const color = last > first ? '#34d399' : last < first ? '#f87171' : '#8ab4ff'
-
-  return { line, area, color }
 }
 
 const availableTypes = computed(() => {
@@ -295,8 +250,8 @@ const categoryItems = computed(() => {
     if (props.category === 'PRECON_DECK') {
       return deckType.value === 'ALL' || (i.deckType || 'OTHER') === deckType.value
     } else {
-      if (type.value === 'BUNDLE') return isBundleItem(i)
-      if (type.value !== 'ALL') return !isBundleItem(i) && i.type === type.value
+      if (type.value === 'BUNDLE') return isBundleProduct(i)
+      if (type.value !== 'ALL') return !isBundleProduct(i) && i.type === type.value
       return true
     }
   })
@@ -312,20 +267,6 @@ const avgVar = computed(() =>
 const withEvRatio = computed(() => categoryItems.value.filter((i) => i.evRatio != null))
 const bestEv = computed(() => [...withEvRatio.value].sort((a, b) => b.evRatio! - a.evRatio!)[0])
 const profitableCount = computed(() => categoryItems.value.filter((i) => i.evRatio != null && i.evRatio >= 100).length)
-
-const eur = (n: number | null) =>
-  n == null
-    ? '-'
-    : new Intl.NumberFormat('fr-FR', {
-        style: 'currency',
-        currency: 'EUR',
-        minimumFractionDigits: n < 25 && !Number.isInteger(n) ? 2 : 0,
-        maximumFractionDigits: n < 25 ? 2 : 0
-      }).format(n)
-const pct = (n: number | null) => n == null ? '-' : `${n > 0 ? '+' : ''}${n.toFixed(2).replace('.', ',')} %`
-const cls = (n: number | null) => n == null ? 'muted' : n > 0 ? 'up' : n < 0 ? 'down' : 'muted'
-const year = (d: string | null) => d ? new Date(d).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' }) : '-'
-const monthLabel = (m: string | null) => m ? new Date(m + '-01').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : ''
 
 function exportCsv() {
   const headers = ['ID', 'Produit', 'Categorie', 'Type / Sous-type', 'Date de sortie', 'Prix (EUR)', 'EV (EUR)', 'Ratio EV (%)', 'Var 1m (%)', 'Var 3m (%)', 'Var 6m (%)', 'Cardmarket']
@@ -384,39 +325,39 @@ onMounted(() => {
           ? 'Suivi des prix des boosters à l\'unité Magic: The Gathering (Draft, Set, Play, Collector).'
           : 'Suivi mensuel des boîtes de boosters scellées et bundles Magic: The Gathering (marché européen).'
       }}
-      <span v-if="data?.month"> Relevé de {{ monthLabel(data.month) }}.</span>
+      <span v-if="data?.month"> Relevé de {{ formatMonthLabel(data.month) }}.</span>
     </p>
   </section>
 
   <section class="stats">
     <div class="card stat">
-      <div class="label" style="display:flex; align-items:center; justify-content:space-between;">
+      <div class="label">
         <span>Variation moyenne (1 mois)</span>
-        <span v-if="selectedTypeLabel" class="badge badge-other" style="font-size:0.65rem;">{{ selectedTypeLabel }}</span>
+        <span v-if="selectedTypeLabel" class="badge badge-sm badge-other">{{ selectedTypeLabel }}</span>
       </div>
-      <div class="value" :class="cls(avgVar)">{{ pct(avgVar) }}</div>
+      <div class="value" :class="varClass(avgVar)">{{ formatPct(avgVar) }}</div>
       <div class="sub">{{ withVar.length }} produit(s) comparé(s)</div>
     </div>
     <NuxtLink :to="best ? `/products/${best.id}` : '#'" class="card stat stat-link">
-      <div class="label" style="display:flex; align-items:center; justify-content:space-between;">
+      <div class="label">
         <span>Plus forte hausse</span>
-        <span v-if="selectedTypeLabel" class="badge badge-other" style="font-size:0.65rem;">{{ selectedTypeLabel }}</span>
+        <span v-if="selectedTypeLabel" class="badge badge-sm badge-other">{{ selectedTypeLabel }}</span>
       </div>
-      <div class="value up">{{ pct(best?.var1m ?? null) }}</div>
+      <div class="value up">{{ formatPct(best?.var1m) }}</div>
       <div class="sub">{{ best?.name ?? '-' }}</div>
     </NuxtLink>
     <NuxtLink :to="worst ? `/products/${worst.id}` : '#'" class="card stat stat-link">
-      <div class="label" style="display:flex; align-items:center; justify-content:space-between;">
+      <div class="label">
         <span>Plus forte baisse</span>
-        <span v-if="selectedTypeLabel" class="badge badge-other" style="font-size:0.65rem;">{{ selectedTypeLabel }}</span>
+        <span v-if="selectedTypeLabel" class="badge badge-sm badge-other">{{ selectedTypeLabel }}</span>
       </div>
-      <div class="value down">{{ pct(worst?.var1m ?? null) }}</div>
+      <div class="value down">{{ formatPct(worst?.var1m) }}</div>
       <div class="sub">{{ worst?.name ?? '-' }}</div>
     </NuxtLink>
     <NuxtLink :to="bestEv ? `/products/${bestEv.id}` : '#'" class="card stat stat-link">
-      <div class="label" style="display:flex; align-items:center; justify-content:space-between;">
+      <div class="label">
         <span>Meilleur ratio EV/Prix</span>
-        <span v-if="selectedTypeLabel" class="badge badge-other" style="font-size:0.65rem;">{{ selectedTypeLabel }}</span>
+        <span v-if="selectedTypeLabel" class="badge badge-sm badge-other">{{ selectedTypeLabel }}</span>
       </div>
       <div class="value" :class="bestEv && bestEv.evRatio && bestEv.evRatio >= 100 ? 'up' : 'muted'">
         {{ bestEv?.evRatio != null ? `${bestEv.evRatio} %` : '-' }}
@@ -426,7 +367,7 @@ onMounted(() => {
   </section>
 
   <!-- BARRE D'OUTILS ET FILTRES -->
-  <div class="toolbar" style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+  <div class="toolbar section-head">
     <div class="search-input-wrap">
       <Papicon name="Search" :size="16" class="search-icon" />
       <input
@@ -460,9 +401,9 @@ onMounted(() => {
         title="Afficher uniquement les boîtes dont l'EV (Expected Value) dépasse le prix d'achat"
         @click="onlyProfitable = !onlyProfitable"
       >
-        <Papicon name="Sparkles" :size="15" />
+        <Papicon name="Coefficient" :size="15" />
         <span>EV &gt; Prix</span>
-        <span v-if="profitableCount > 0" class="badge" style="background: rgba(52, 211, 153, 0.2); color: var(--up); padding: 1px 6px; font-size: 0.7rem;">{{ profitableCount }}</span>
+        <span v-if="profitableCount > 0" class="badge badge-sm badge-ev-up">{{ profitableCount }}</span>
       </button>
     </div>
 
@@ -540,7 +481,10 @@ onMounted(() => {
   </div>
 
   <!-- VUE TABLEAU -->
-  <div v-if="viewMode === 'table'" class="mobile-table-hint muted">↔ Faites glisser le tableau horizontalement pour voir toutes les colonnes</div>
+  <div v-if="viewMode === 'table'" class="mobile-table-hint muted">
+    <span>Glisser horizontalement pour voir toutes les colonnes</span>
+    <Papicon name="ArrowRight" :size="13" />
+  </div>
   <div v-if="viewMode === 'table'" class="card table-wrap">
     <table>
       <thead>
@@ -632,20 +576,20 @@ onMounted(() => {
             <span v-if="r.category === 'PRECON_DECK'" class="badge" :class="`badge-${(r.deckType || 'other').toLowerCase()}`">
               {{ r.deckType || 'DECK' }}
             </span>
-            <span v-else-if="isBundleItem(r)" class="badge badge-bundle">
+            <span v-else-if="isBundleProduct(r)" class="badge badge-bundle">
               BUNDLE
             </span>
             <span v-else class="badge" :class="`badge-${r.type.toLowerCase()}`">{{ r.type }}</span>
           </td>
-          <td class="muted">{{ year(r.releaseDate) }}</td>
-          <td class="num" style="font-weight: 700; font-size: 0.95rem;">{{ eur(r.price) }}</td>
-          <td class="num" style="font-size: 0.85rem; font-weight: 600;">
+          <td class="muted">{{ formatReleaseMonth(r.releaseDate) }}</td>
+          <td class="num" style="font-weight: 700; font-size: 0.94rem;">{{ formatEur(r.price, true) }}</td>
+          <td class="num" style="font-size: 0.84rem; font-weight: 600;">
             <span v-if="r.stock != null" :style="{ color: r.stock > 0 ? 'var(--up)' : 'var(--muted)' }">
               {{ r.stock }}
             </span>
             <span v-else class="muted">-</span>
           </td>
-          <td class="num" style="font-weight: 600; color: #7aa7ff;">{{ eur(r.ev) }}</td>
+          <td class="num ev-val">{{ formatEur(r.ev, true) }}</td>
           <td class="num">
             <span
               v-if="r.evRatio != null"
@@ -658,27 +602,27 @@ onMounted(() => {
             <span v-else class="muted">-</span>
           </td>
           <td class="num">
-            <span class="tag-var" :class="cls(r.var1m)">{{ pct(r.var1m) }}</span>
+            <span class="tag-var" :class="varClass(r.var1m)">{{ formatPct(r.var1m) }}</span>
           </td>
           <td class="num">
-            <span class="tag-var" :class="cls(r.var3m)">{{ pct(r.var3m) }}</span>
+            <span class="tag-var" :class="varClass(r.var3m)">{{ formatPct(r.var3m) }}</span>
           </td>
           <td class="num">
-            <span class="tag-var" :class="cls(r.var6m)">{{ pct(r.var6m) }}</span>
+            <span class="tag-var" :class="varClass(r.var6m)">{{ formatPct(r.var6m) }}</span>
           </td>
           <td style="text-align: center; padding: 6px 8px;">
             <NuxtLink
-              v-if="buildSparkline(r.sparkline)"
+              v-if="r.sparklineData"
               :to="`/products/${r.id}`"
               class="sparkline-link"
               title="Voir le graphique complet"
             >
               <svg width="68" height="24" viewBox="0 0 68 24" class="sparkline-svg">
-                <path :d="buildSparkline(r.sparkline)!.area" :fill="buildSparkline(r.sparkline)!.color" fill-opacity="0.14" />
+                <path :d="r.sparklineData.area" :fill="r.sparklineData.color" fill-opacity="0.14" />
                 <path
-                  :d="buildSparkline(r.sparkline)!.line"
+                  :d="r.sparklineData.line"
                   fill="none"
-                  :stroke="buildSparkline(r.sparkline)!.color"
+                  :stroke="r.sparklineData.color"
                   stroke-width="1.75"
                   stroke-linecap="round"
                   stroke-linejoin="round"
@@ -739,30 +683,30 @@ onMounted(() => {
             <span v-if="r.category === 'PRECON_DECK'" class="badge" :class="`badge-${(r.deckType || 'other').toLowerCase()}`">
               {{ r.deckType || 'DECK' }}
             </span>
-            <span v-else-if="isBundleItem(r)" class="badge badge-bundle">
+            <span v-else-if="isBundleProduct(r)" class="badge badge-bundle">
               BUNDLE
             </span>
             <span v-else class="badge" :class="`badge-${r.type.toLowerCase()}`">{{ r.type }}</span>
           </div>
-          <span class="muted" style="font-size:0.75rem;">{{ year(r.releaseDate) }}</span>
+          <span class="muted" style="font-size:0.75rem;">{{ formatReleaseMonth(r.releaseDate) }}</span>
         </div>
         <NuxtLink class="product-card-title" :to="`/products/${r.id}`">{{ r.name }}</NuxtLink>
 
         <div class="product-card-body">
           <div class="product-card-price-row">
             <div>
-              <span style="font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.05em; display:block;">
-                {{ r.category === 'PRECON_DECK' ? 'Prix deck' : r.category === 'SINGLE_BOOSTER' ? 'Prix booster' : isBundleItem(r) ? 'Prix bundle' : 'Prix boîte' }}
+              <span class="card-metric-label">
+                {{ r.category === 'PRECON_DECK' ? 'Prix deck' : r.category === 'SINGLE_BOOSTER' ? 'Prix booster' : isBundleProduct(r) ? 'Prix bundle' : 'Prix boîte' }}
               </span>
-              <span class="product-card-price">{{ eur(r.price) }}</span>
+              <span class="product-card-price">{{ formatEur(r.price, true) }}</span>
             </div>
-            <div v-if="buildSparkline(r.sparkline, 64, 24)" style="display:flex; align-items:center;">
-              <svg width="64" height="24" viewBox="0 0 64 24" class="sparkline-svg">
-                <path :d="buildSparkline(r.sparkline, 64, 24)!.area" :fill="buildSparkline(r.sparkline, 64, 24)!.color" fill-opacity="0.14" />
+            <div v-if="r.sparklineData" style="display:flex; align-items:center;">
+              <svg width="64" height="24" viewBox="0 0 68 24" class="sparkline-svg">
+                <path :d="r.sparklineData.area" :fill="r.sparklineData.color" fill-opacity="0.14" />
                 <path
-                  :d="buildSparkline(r.sparkline, 64, 24)!.line"
+                  :d="r.sparklineData.line"
                   fill="none"
-                  :stroke="buildSparkline(r.sparkline, 64, 24)!.color"
+                  :stroke="r.sparklineData.color"
                   stroke-width="1.75"
                   stroke-linecap="round"
                   stroke-linejoin="round"
@@ -770,13 +714,13 @@ onMounted(() => {
               </svg>
             </div>
             <div style="text-align:right;">
-              <span style="font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.05em; display:block;">1 mois</span>
-              <span class="tag-var" :class="cls(r.var1m)">{{ pct(r.var1m) }}</span>
+              <span class="card-metric-label">1 mois</span>
+              <span class="tag-var" :class="varClass(r.var1m)">{{ formatPct(r.var1m) }}</span>
             </div>
           </div>
 
           <div class="product-card-extra">
-            <span>EV : <strong style="color: #7aa7ff;">{{ eur(r.ev) }}</strong></span>
+            <span>EV : <strong class="ev-val">{{ formatEur(r.ev, true) }}</strong></span>
             <span v-if="r.stock != null">
               Stock : <strong :style="{ color: r.stock > 0 ? 'var(--up)' : 'var(--muted)' }">{{ r.stock }}</strong>
             </span>
@@ -864,12 +808,20 @@ onMounted(() => {
   gap: 12px;
   padding: 14px 18px;
   margin-bottom: 18px;
-  background: rgba(26, 27, 30, 0.6);
+  background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   max-width: 100%;
   box-sizing: border-box;
   overflow: hidden;
+}
+
+.card-metric-label {
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  display: block;
 }
 
 .filter-group {
@@ -980,6 +932,9 @@ onMounted(() => {
 
 .mobile-table-hint {
   display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   font-size: 0.75rem;
   margin-bottom: 8px;
   text-align: center;
@@ -987,7 +942,7 @@ onMounted(() => {
 
 @media (max-width: 768px) {
   .mobile-table-hint {
-    display: block;
+    display: flex;
   }
 }
 </style>

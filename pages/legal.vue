@@ -132,8 +132,8 @@ useSeoMeta({
           </p>
           <ul>
             <li><strong>Aucun cookie publicitaire ni traqueur tiers :</strong> Votre navigation n'est soumise à aucun ciblage publicitaire ni revente de données.</li>
-            <li><strong>Stockage local (LocalStorage) :</strong> Les préférences d'affichage (mode tableau/grille, sélection de produits) restent strictement sur votre machine.</li>
-            <li><strong>Sécurité & Logs techniques :</strong> Les journaux de requêtes serveur ne sont utilisés qu'à des fins techniques de stabilité et de prévention des attaques.</li>
+            <li><strong>Zéro stockage local (LocalStorage) :</strong> Aucune donnée personnelle n'est enregistrée dans votre navigateur ; vos comparaisons et packs sont encodés directement dans l'URL, et seul un cookie technique <code>HttpOnly</code> sécurise l'accès administrateur.</li>
+            <li><strong>Sécurité &amp; Logs techniques :</strong> Les journaux de requêtes serveur ne sont utilisés qu'à des fins techniques de stabilité et de prévention des attaques.</li>
             <li><strong>Contact :</strong> Pour toute question relative à vos données, vous pouvez écrire directement à <a href="mailto:enzofournier.contact@gmail.com">enzofournier.contact@gmail.com</a>.</li>
           </ul>
         </div>
@@ -150,7 +150,7 @@ useSeoMeta({
 
 .legal-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   gap: 18px;
   margin-top: 20px;
 }
@@ -166,10 +166,6 @@ useSeoMeta({
   margin-bottom: 16px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
-}
-
-.legal-icon {
-  font-size: 1.5rem;
 }
 
 .legal-card h2 {

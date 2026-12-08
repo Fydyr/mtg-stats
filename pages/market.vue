@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { formatEur, formatMonthLabel, formatPct, varClass } from '~/utils/format'
+
 type MarketItem = {
   id: number
   name: string
@@ -54,25 +56,12 @@ const { getIcon } = useSetIcons()
 
 const activeTab = ref<'gainers' | 'losers' | 'ev'>('gainers')
 
-const eur = (n: number | null | undefined) =>
-  n == null
-    ? '-'
-    : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n)
-
-const pct = (n: number | null | undefined) =>
-  n == null ? '-' : `${n > 0 ? '+' : ''}${n.toFixed(2).replace('.', ',')} %`
-
-const cls = (n: number | null | undefined) => (n == null ? 'muted' : n > 0 ? 'up' : n < 0 ? 'down' : 'muted')
-
-const monthLabel = (m: string | null | undefined) =>
-  m ? new Date(m + '-01').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : ''
-
 const reqUrl = useRequestURL()
 const config = useRuntimeConfig()
 const siteUrl = computed(() => reqUrl.origin || (config.public.siteUrl as string) || 'https://mtg-stats.aeroliths.fr')
 
 const seoDescription = computed(() => {
-  const m = data.value?.month ? `Relevé de ${monthLabel(data.value.month)}. ` : ''
+  const m = data.value?.month ? `Relevé de ${formatMonthLabel(data.value.month)}. ` : ''
   const count = data.value?.marketTrend?.totalProducts
   const countStr = count ? `Analyse de ${count} boîtes de boosters Magic: The Gathering` : 'Analyse macro-économique du marché des boosters Magic'
   return `${countStr}. ${m}Tendances globales, tops hausses, baisses et ratios EV sur le marché européen.`
@@ -92,67 +81,67 @@ useSeoMeta({
   <section class="hero">
     <h1>Tendances du Marché Scellé</h1>
     <p>
-      Analyse macro-économique du marché européen des boîtes de boosters Magic: The Gathering.<span v-if="data?.month"> Relevé de {{ monthLabel(data.month) }}.</span>
+      Analyse macro-économique du marché européen des boîtes de boosters Magic: The Gathering.<span v-if="data?.month"> Relevé de {{ formatMonthLabel(data.month) }}.</span>
     </p>
   </section>
 
   <!-- CARTES MACRO DU MARCHÉ -->
   <section class="stats">
     <div class="card stat">
-      <div class="label"><Papicon name="PiggyBank" :size="14" /> <span>Prix moyen d'une boîte</span></div>
-      <div class="value" style="color: var(--accent-hover);">{{ eur(data?.marketTrend?.avgPrice) }}</div>
+      <div class="label"><span>Prix moyen d'une boîte</span><Papicon name="PiggyBank" :size="14" /></div>
+      <div class="value" style="color: var(--accent-hover);">{{ formatEur(data?.marketTrend?.avgPrice) }}</div>
       <div class="sub">{{ data?.marketTrend?.totalProducts }} boîtes actives suivies</div>
     </div>
     <div class="card stat">
-      <div class="label"><Papicon name="Pie" :size="14" /> <span>Tendance marché (1 mois)</span></div>
-      <div class="value" :class="cls(data?.marketTrend?.avgVar1m)">
-        {{ pct(data?.marketTrend?.avgVar1m) }}
+      <div class="label"><span>Tendance marché (1 mois)</span><Papicon name="Pie" :size="14" /></div>
+      <div class="value" :class="varClass(data?.marketTrend?.avgVar1m)">
+        {{ formatPct(data?.marketTrend?.avgVar1m) }}
       </div>
       <div class="sub">Variation globale mensuelle</div>
     </div>
     <div class="card stat">
-      <div class="label"><Papicon name="Calendar" :size="14" /> <span>Tendance marché (3 mois)</span></div>
-      <div class="value" :class="cls(data?.marketTrend?.avgVar3m)">
-        {{ pct(data?.marketTrend?.avgVar3m) }}
+      <div class="label"><span>Tendance marché (3 mois)</span><Papicon name="Calendar" :size="14" /></div>
+      <div class="value" :class="varClass(data?.marketTrend?.avgVar3m)">
+        {{ formatPct(data?.marketTrend?.avgVar3m) }}
       </div>
       <div class="sub">Variation moyenne trimestrielle</div>
     </div>
     <div class="card stat">
-      <div class="label"><Papicon name="Clock" :size="14" /> <span>Tendance marché (6 mois)</span></div>
-      <div class="value" :class="cls(data?.marketTrend?.avgVar6m)">
-        {{ pct(data?.marketTrend?.avgVar6m) }}
+      <div class="label"><span>Tendance marché (6 mois)</span><Papicon name="Clock" :size="14" /></div>
+      <div class="value" :class="varClass(data?.marketTrend?.avgVar6m)">
+        {{ formatPct(data?.marketTrend?.avgVar6m) }}
       </div>
       <div class="sub">Variation sur 6 mois</div>
     </div>
   </section>
 
   <!-- PERFORMANCE PAR TYPE DE BOÎTE -->
-  <div class="card" style="margin-bottom: 28px;">
-    <h3 style="margin-bottom: 16px; display:flex; align-items:center; gap:8px;">
+  <div class="card" style="margin-bottom: 24px;">
+    <h3 class="card-title" style="margin-bottom: 16px;">
       <Papicon name="Archive" :size="18" color="var(--accent-hover)" />
       <span>Performance par catégorie de booster</span>
     </h3>
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
+    <div class="cat-perf-grid">
       <div
         v-for="cat in data?.byType ?? []"
         :key="cat.type"
-        style="background: rgba(255, 255, 255, 0.025); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px;"
+        class="cat-perf-card"
       >
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <div class="cat-perf-top">
           <span class="badge" :class="`badge-${cat.type.toLowerCase()}`">{{ cat.type }}</span>
           <span class="muted" style="font-size: 0.75rem;">{{ cat.count }} boîtes</span>
         </div>
-        <div style="font-family: 'Outfit', sans-serif; font-size: 1.35rem; font-weight: 800; margin-bottom: 8px;">
-          {{ eur(cat.avgPrice) }}
-          <span style="font-size: 0.75rem; color: var(--muted); font-weight: 400;">(moy.)</span>
+        <div class="cat-price">
+          {{ formatEur(cat.avgPrice) }}
+          <span class="cat-price-unit">(moy.)</span>
         </div>
-        <div style="display: flex; justify-content: space-between; font-size: 0.8rem;">
+        <div class="cat-metric-row">
           <span class="muted">1 mois :</span>
-          <span class="tag-var" :class="cls(cat.avgVar1m)">{{ pct(cat.avgVar1m) }}</span>
+          <span class="tag-var" :class="varClass(cat.avgVar1m)">{{ formatPct(cat.avgVar1m) }}</span>
         </div>
-        <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-top: 4px;">
+        <div class="cat-metric-row" style="margin-top: 4px;">
           <span class="muted">3 mois :</span>
-          <span class="tag-var" :class="cls(cat.avgVar3m)">{{ pct(cat.avgVar3m) }}</span>
+          <span class="tag-var" :class="varClass(cat.avgVar3m)">{{ formatPct(cat.avgVar3m) }}</span>
         </div>
       </div>
     </div>
@@ -160,8 +149,8 @@ useSeoMeta({
 
   <!-- PALMARÈS TOP 10 (MOVERS & SHAKERS) -->
   <div class="card">
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px;">
-      <h3 style="margin: 0; display:flex; align-items:center; gap:8px;">
+    <div class="section-head" style="margin-bottom: 16px;">
+      <h3 class="card-title">
         <Papicon name="Crown" :size="18" color="#f5a623" />
         <span>Palmarès du mois (Top 10)</span>
       </h3>
@@ -187,7 +176,7 @@ useSeoMeta({
           :class="{ active: activeTab === 'ev' }"
           @click="activeTab = 'ev'"
         >
-          <Papicon name="Sparkles" :size="15" />
+          <Papicon name="Coefficient" :size="15" />
           <span>Meilleures opportunités EV</span>
         </button>
       </div>
@@ -230,8 +219,8 @@ useSeoMeta({
             <td>
               <span class="badge" :class="`badge-${item.type.toLowerCase()}`">{{ item.type }}</span>
             </td>
-            <td class="num" style="font-weight: 700;">{{ eur(item.price) }}</td>
-            <td class="num" style="color: #7aa7ff; font-weight: 600;">{{ eur(item.ev) }}</td>
+            <td class="num" style="font-weight: 700;">{{ formatEur(item.price) }}</td>
+            <td class="num ev-val">{{ formatEur(item.ev) }}</td>
             <td class="num">
               <span
                 v-if="item.evRatio != null"
@@ -243,10 +232,10 @@ useSeoMeta({
               <span v-else class="muted">-</span>
             </td>
             <td class="num">
-              <span class="tag-var" :class="cls(item.var1m)">{{ pct(item.var1m) }}</span>
+              <span class="tag-var" :class="varClass(item.var1m)">{{ formatPct(item.var1m) }}</span>
             </td>
             <td class="num">
-              <span class="tag-var" :class="cls(item.var3m)">{{ pct(item.var3m) }}</span>
+              <span class="tag-var" :class="varClass(item.var3m)">{{ formatPct(item.var3m) }}</span>
             </td>
             <td style="text-align: center;">
               <NuxtLink :to="`/products/${item.id}`" class="btn ghost" style="padding: 4px 10px; font-size: 0.78rem;">
@@ -260,14 +249,14 @@ useSeoMeta({
   </div>
 
   <!-- CHRONOLOGIE & RADAR DE ROTATION STANDARD -->
-  <section v-if="data?.rotationTimeline?.length" class="card" style="margin-top: 28px;">
-    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 18px;">
+  <section v-if="data?.rotationTimeline?.length" class="card" style="margin-top: 24px;">
+    <div class="card-head">
       <div>
-        <h3 style="margin: 0 0 4px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <span class="icon-box" style="width: 30px; height: 30px; border-radius: 9px;">
+        <h3 class="card-title" style="margin-bottom: 4px;">
+          <span class="icon-box icon-box-sm">
             <Papicon name="Calendar" :size="16" />
           </span>
-          <span>Chronologie & Radar de Rotation Standard</span>
+          <span>Chronologie &amp; Radar de Rotation Standard</span>
         </h3>
         <p class="muted" style="margin: 0; font-size: 0.85rem;">
           Suivez le cycle de vie des boîtes légales en Standard et repérez les extensions proches de leur sortie du format.
@@ -287,7 +276,7 @@ useSeoMeta({
         :class="`rot-${group.key.toLowerCase()}`"
       >
         <div class="rotation-col-header">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px;">
+          <div class="rotation-col-top">
             <span class="rotation-col-title">{{ group.label }}</span>
             <span class="badge rotation-horizon-badge">Horizon {{ group.horizon }}</span>
           </div>
@@ -301,7 +290,7 @@ useSeoMeta({
             :to="`/products/${it.id}`"
             class="rotation-item-row"
           >
-            <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
+            <div class="rotation-item-left">
               <img
                 v-if="getIcon(it.name)?.icon"
                 :src="getIcon(it.name)!.icon"
@@ -310,8 +299,8 @@ useSeoMeta({
               />
               <div style="min-width: 0; flex: 1;">
                 <div class="rotation-item-name" :title="it.name">{{ it.name }}</div>
-                <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px;">
-                  <span class="badge" :class="`badge-${it.type.toLowerCase()}`" style="font-size: 0.6rem; padding: 1px 5px;">
+                <div class="rotation-item-meta">
+                  <span class="badge badge-sm" :class="`badge-${it.type.toLowerCase()}`">
                     {{ it.type }}
                   </span>
                   <span v-if="it.releaseDate" class="muted" style="font-size: 0.7rem;">
@@ -321,16 +310,16 @@ useSeoMeta({
               </div>
             </div>
             <div style="text-align: right; flex-shrink: 0;">
-              <div style="font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 0.95rem;">
-                {{ eur(it.price) }}
+              <div class="rotation-item-price">
+                {{ formatEur(it.price) }}
               </div>
               <span
                 v-if="it.var1m != null"
                 class="tag-var"
-                :class="cls(it.var1m)"
+                :class="varClass(it.var1m)"
                 style="font-size: 0.68rem; padding: 1px 5px;"
               >
-                {{ pct(it.var1m) }}
+                {{ formatPct(it.var1m) }}
               </span>
             </div>
           </NuxtLink>
@@ -341,14 +330,54 @@ useSeoMeta({
 </template>
 
 <style scoped>
+.cat-perf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.cat-perf-card {
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 15px;
+}
+
+.cat-perf-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.cat-price {
+  font-family: var(--font-mono);
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.cat-price-unit {
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.cat-metric-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+}
+
 .rotation-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 16px;
+  gap: 14px;
 }
 
 .rotation-column {
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--surface-inset);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 15px;
@@ -362,21 +391,29 @@ useSeoMeta({
 }
 
 .rotation-column.rot-active_standard {
-  border-top: 3px solid #6390f0;
+  border-top: 3px solid var(--accent);
 }
 
 .rotation-column.rot-long_term {
-  border-top: 3px solid #34d399;
+  border-top: 3px solid var(--up);
+}
+
+.rotation-col-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
 }
 
 .rotation-col-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-display);
   font-weight: 700;
   font-size: 0.95rem;
 }
 
 .rotation-horizon-badge {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.05);
   color: var(--text);
   font-size: 0.68rem;
 }
@@ -393,18 +430,25 @@ useSeoMeta({
   justify-content: space-between;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.025);
+  border-radius: 8px;
+  background: var(--card);
   border: 1px solid transparent;
   color: var(--text);
   text-decoration: none;
-  transition: all 0.16s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .rotation-item-row:hover {
-  border-color: rgba(99, 144, 240, 0.4);
-  background: rgba(99, 144, 240, 0.08);
-  transform: translateX(2px);
+  border-color: var(--border-strong);
+  background: var(--accent-soft);
+}
+
+.rotation-item-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
 }
 
 .rotation-item-name {
@@ -413,5 +457,18 @@ useSeoMeta({
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.rotation-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.rotation-item-price {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.9rem;
 }
 </style>

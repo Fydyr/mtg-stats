@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Chart, LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Legend } from 'chart.js'
 import { Line } from 'vue-chartjs'
+import { formatEur, formatReleaseMonth } from '~/utils/format'
 
 Chart.register(LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Legend)
 
@@ -114,6 +115,17 @@ const allCatalog = computed(() => allProductsData.value?.items || [])
 const searchQuery = ref('')
 const isSearchOpen = ref(false)
 const searchInputRef = ref<HTMLInputElement | null>(null)
+const selectorRef = ref<HTMLElement | null>(null)
+const limitNotice = ref('')
+let limitTimer: ReturnType<typeof setTimeout> | null = null
+
+function showLimitNotice(msg: string) {
+  limitNotice.value = msg
+  if (limitTimer) clearTimeout(limitTimer)
+  limitTimer = setTimeout(() => {
+    limitNotice.value = ''
+  }, 3500)
+}
 
 const searchResults = computed(() => {
   const q = searchQuery.value.toLowerCase().trim()
@@ -134,7 +146,8 @@ function addProduct(id: number) {
     return
   }
   if (next.size >= 5) {
-    alert('Vous pouvez comparer jusqu’à 5 produits simultanément.')
+    showLimitNotice('Vous pouvez comparer jusqu’à 5 produits simultanément.')
+    isSearchOpen.value = false
     return
   }
   next.set(id, 1)
@@ -151,10 +164,31 @@ function removeProduct(id: number) {
 
 // Duels populaires
 const POPULAR_DUELS = [
-  { label: 'Modern Horizons 2 vs 3', icon: 'Sparkles', ids: [283, 301], searchA: 'Modern Horizons 2', searchB: 'Modern Horizons 3' },
+  { label: 'Modern Horizons 2 vs 3', icon: 'Pillar', searchA: 'Modern Horizons 2', searchB: 'Modern Horizons 3' },
   { label: 'Kamigawa vs Phyrexia', icon: 'Star', searchA: 'Kamigawa: Neon Dynasty', searchB: 'Phyrexia: All Will Be One' },
   { label: 'Dominaria vs Ravnica Remastered', icon: 'Crown', searchA: 'Dominaria Remastered', searchB: 'Ravnica Remastered' }
 ]
+
+function onDocumentClick(e: MouseEvent) {
+  if (selectorRef.value && !selectorRef.value.contains(e.target as Node)) {
+    isSearchOpen.value = false
+  }
+}
+
+function onCompareKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') isSearchOpen.value = false
+}
+
+onMounted(() => {
+  document.addEventListener('click', onDocumentClick)
+  window.addEventListener('keydown', onCompareKeydown)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocumentClick)
+  window.removeEventListener('keydown', onCompareKeydown)
+  if (limitTimer) clearTimeout(limitTimer)
+})
 
 function launchDuelByName(nameA: string, nameB: string) {
   const pA = allCatalog.value.find((p) => p.name.toLowerCase().includes(nameA.toLowerCase()))
@@ -321,13 +355,13 @@ const chartOptions = computed(() => ({
   plugins: {
     legend: {
       display: true,
-      labels: { color: '#e6e7ea', padding: 14 }
+      labels: { color: '#edf0f7', padding: 14 }
     },
     tooltip: {
-      backgroundColor: '#1a1b1e',
-      titleColor: '#e6e7ea',
-      bodyColor: '#e6e7ea',
-      borderColor: '#2b2d31',
+      backgroundColor: '#12161e',
+      titleColor: '#edf0f7',
+      bodyColor: '#edf0f7',
+      borderColor: '#252b38',
       borderWidth: 1,
       padding: 10,
       callbacks: {
@@ -343,21 +377,16 @@ const chartOptions = computed(() => ({
     }
   },
   scales: {
-    x: { ticks: { color: '#9a9ca3' }, grid: { color: 'rgba(255,255,255,.05)' } },
+    x: { ticks: { color: '#8b93a7' }, grid: { color: 'rgba(255,255,255,.05)' } },
     y: {
       ticks: {
-        color: '#9a9ca3',
+        color: '#8b93a7',
         callback: (v: any) => (compareMode.value === 'percent' ? `${v} %` : `${v} €`)
       },
       grid: { color: 'rgba(255,255,255,.05)' }
     }
   }
 }))
-
-const eur = (n: number | null | undefined) =>
-  n == null
-    ? '-'
-    : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n)
 
 const reqUrl = useRequestURL()
 const config = useRuntimeConfig()
@@ -381,21 +410,18 @@ useSeoMeta({
     </NuxtLink>
 
     <section class="hero">
-      <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-        <span class="badge" style="background: rgba(99, 144, 240, 0.15); color: #8ab4ff; border: 1px solid rgba(99, 144, 240, 0.3);">
-          <Papicon name="Pillar" :size="13" />
-          <span>Comparateur Face-à-Face</span>
-        </span>
-        <span class="muted" style="font-size:0.85rem;">Jusqu'à 5 produits simultanés</span>
+      <div class="hero-meta">
+        <Papicon name="Pillar" :size="14" />
+        <span>Comparateur · Jusqu'à 5 produits simultanés</span>
       </div>
       <h1>Comparateur de scellés Magic</h1>
       <p>
-        Superposez les courbes de prix et comparez la rentabilité, l'EV, les performances relatives et le stock disponible de vos boîtes et produits scellés favoris.
+        Superposez les courbes de prix et comparez l'EV, les performances relatives et le stock disponible de vos boîtes et produits scellés.
       </p>
     </section>
 
     <!-- BARRE DE SÉLECTION & RECHERCHE DE PRODUITS -->
-    <div class="card compare-selector-card">
+    <div ref="selectorRef" class="card compare-selector-card">
       <div class="selector-header">
         <div style="flex: 1; min-width: 260px; position: relative;">
           <label style="display: block; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; font-weight: 600;">
@@ -412,6 +438,11 @@ useSeoMeta({
               placeholder="Rechercher une boîte, un booster ou un deck (ex: Modern Horizons, Kamigawa, Fallout...)"
               @focus="isSearchOpen = true"
             />
+          </div>
+
+          <div v-if="limitNotice" class="limit-notice">
+            <Papicon name="AlertCircle" :size="14" />
+            <span>{{ limitNotice }}</span>
           </div>
 
           <!-- Dropdown d'autocomplétion -->
@@ -443,8 +474,8 @@ useSeoMeta({
                   {{ item.category === 'PRECON_DECK' ? (item.deckType || 'Deck') : item.type }}
                 </div>
               </div>
-              <div style="font-weight: 700; font-size: 0.9rem; color: #34d399;">
-                {{ eur(item.price) }}
+              <div class="price-val" style="font-size: 0.9rem; color: var(--up);">
+                {{ formatEur(item.price) }}
               </div>
               <button class="btn ghost" style="padding: 4px 10px; font-size: 0.75rem;">
                 <Papicon name="Plus" :size="13" />
@@ -495,7 +526,7 @@ useSeoMeta({
           style="margin-left: auto; padding: 5px 12px; font-size: 0.78rem;"
           @click="copyShareLink"
         >
-          <Papicon :name="copiedLink ? 'Check' : 'Link'" :size="14" :color="copiedLink ? '#34d399' : 'currentColor'" />
+          <Papicon :name="copiedLink ? 'Check' : 'Link'" :size="14" :color="copiedLink ? 'var(--up)' : 'currentColor'" />
           <span>{{ copiedLink ? 'Lien du pack copié !' : 'Partager ce pack (URL)' }}</span>
         </button>
       </div>
@@ -504,19 +535,19 @@ useSeoMeta({
     <!-- BILAN DU PORTEFEUILLE / PACK ÉPHÉMÈRE -->
     <section v-if="packSummary && products.length >= 1" class="stats" style="margin-bottom: 0;">
       <div class="card stat">
-        <div class="label"><Papicon name="Archive" :size="14" /> <span>Valeur totale du Pack ({{ packSummary.totalItems }} scellé{{ packSummary.totalItems > 1 ? 's' : '' }})</span></div>
-        <div class="value" style="color: #34d399;">{{ eur(packSummary.totalCurrent) }}</div>
+        <div class="label"><span>Valeur totale du Pack ({{ packSummary.totalItems }} scellé{{ packSummary.totalItems > 1 ? 's' : '' }})</span><Papicon name="Archive" :size="14" /></div>
+        <div class="value up">{{ formatEur(packSummary.totalCurrent) }}</div>
         <div class="sub">Basé sur les quantités sélectionnées dans l'URL</div>
       </div>
       <div v-if="packSummary.totalEv != null" class="card stat">
-        <div class="label"><Papicon name="Sparkles" :size="14" /> <span>EV cumulée du Pack</span></div>
-        <div class="value" style="color: #8ab4ff;">{{ eur(packSummary.totalEv) }}</div>
+        <div class="label"><span>EV cumulée du Pack</span><Papicon name="Coefficient" :size="14" /></div>
+        <div class="value ev-val">{{ formatEur(packSummary.totalEv) }}</div>
         <div class="sub">Ratio global : {{ packSummary.packEvRatio }} % du prix du pack</div>
       </div>
       <div class="card stat">
-        <div class="label"><Papicon name="Pie" :size="14" /> <span>Plus / Moins-value historique</span></div>
+        <div class="label"><span>Plus / Moins-value historique</span><Papicon name="Pie" :size="14" /></div>
         <div class="value" :class="packSummary.gainEur >= 0 ? 'up' : 'down'">
-          {{ packSummary.gainEur >= 0 ? '+' : '' }}{{ eur(packSummary.gainEur) }}
+          {{ packSummary.gainEur >= 0 ? '+' : '' }}{{ formatEur(packSummary.gainEur) }}
         </div>
         <div class="sub">
           {{ packSummary.gainPct != null ? `${packSummary.gainPct >= 0 ? '+' : ''}${packSummary.gainPct} % depuis les premiers relevés` : 'Évolution cumulée' }}
@@ -646,10 +677,10 @@ useSeoMeta({
                 <span v-else class="badge" :class="`badge-${p.type.toLowerCase()}`">{{ p.type }}</span>
               </td>
               <td class="muted">
-                {{ p.releaseDate ? new Date(p.releaseDate).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' }) : '-' }}
+                {{ formatReleaseMonth(p.releaseDate) }}
               </td>
-              <td class="num" style="font-weight: 700; font-size: 1.05rem;">
-                {{ eur(p.currentPrice) }}
+              <td class="num" style="font-weight: 700; font-size: 1.02rem;">
+                {{ formatEur(p.currentPrice) }}
               </td>
               <td class="num">
                 <span
@@ -671,8 +702,8 @@ useSeoMeta({
                 </span>
                 <span v-else class="muted">-</span>
               </td>
-              <td class="num" style="color: #8ab4ff; font-weight: 600;">
-                {{ eur(p.lastEv) }}
+              <td class="num ev-val">
+                {{ formatEur(p.lastEv) }}
               </td>
               <td class="num">
                 <span
@@ -684,7 +715,7 @@ useSeoMeta({
                 </span>
                 <span v-else class="muted">-</span>
               </td>
-              <td class="num" :style="{ color: p.stock && p.stock > 0 ? '#34d399' : 'var(--muted)' }">
+              <td class="num" :style="{ color: p.stock && p.stock > 0 ? 'var(--up)' : 'var(--muted)' }">
                 {{ p.stock ?? '-' }}
               </td>
               <td style="text-align: center;">
@@ -725,6 +756,19 @@ useSeoMeta({
   align-items: flex-end;
 }
 
+.limit-notice {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--down);
+  background: var(--down-soft);
+  border: 1px solid rgba(239, 94, 94, 0.28);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+}
+
 .search-dropdown {
   position: absolute;
   top: calc(100% + 6px);
@@ -732,9 +776,9 @@ useSeoMeta({
   right: 0;
   max-height: 320px;
   overflow-y: auto;
-  background: #1a1b1e;
-  border: 1px solid var(--accent);
-  border-radius: 8px;
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
   z-index: 50;
   padding: 6px;
@@ -750,11 +794,11 @@ useSeoMeta({
   padding: 8px 10px;
   border-radius: 6px;
   cursor: pointer;
-  transition: background .15s ease;
+  transition: background-color 0.15s ease;
 }
 
 .search-dropdown-item:hover {
-  background: rgba(91, 141, 239, 0.15);
+  background: var(--accent-soft);
 }
 
 .dropdown-thumb {
@@ -859,7 +903,7 @@ useSeoMeta({
 }
 
 .chip-remove:hover {
-  color: #e5604f;
+  color: var(--down);
 }
 
 .empty-compare-card {
@@ -878,12 +922,11 @@ useSeoMeta({
 .duel-btn {
   font-size: 0.85rem;
   padding: 8px 16px;
-  border-color: rgba(91, 141, 239, 0.3);
 }
 
 .duel-btn:hover {
   border-color: var(--accent);
-  background: rgba(91, 141, 239, 0.15);
+  background: var(--accent-soft);
 }
 
 .table-thumb {
